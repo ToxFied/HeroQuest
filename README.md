@@ -1,78 +1,87 @@
-# HeroQuest Console/Terminal Game
+# HeroQuest
 
-## Overview
+A complete terminal adaptation of the Programming II HeroQuest assignment. Choose a party, explore an increasingly large dungeon, fight monsters, and survive as many levels as possible while Zargon closes in.
 
-This project is a console-based adaptation of the classic board game *HeroQuest*. The game blends adventure, fantasy, and role-playing elements to offer players a dynamic turn-based experience. In this version, players guide a team of heroes through a dungeon-like grid full of enemies, obstacles, and treasures, with the ultimate goal of clearing levels and overcoming increasingly challenging battles.
+The implementation follows the rules in [`project1.pdf`](project1.pdf): dynamically allocated boards, difficulty-based enemies, class-specific movement and attacks, combat dice, turn-based monster AI, monster creation/destruction, and unbounded level progression.
 
-## How to Play
+## Build and run
 
-- **Game Setup:**  
-  - The game begins with a single room (grid) that serves as the starting level.  
-  - The grid dimensions, number of enemies, and difficulty are determined based on the selected difficulty:
-    - **Easy:** Up to 2 enemies per room with 1–3 life points each.
-    - **Medium:** Up to 4 enemies per room with 4–6 life points each.
-    - **Hard:** Up to 6 enemies per room with 7–9 life points each.
-  - At least one obstacle (e.g., a piece of furniture) is always present on each room.
+Requires a C17 compiler and `make`.
 
-- **Heroes and Enemies:**  
-  - Players choose which heroes will participate at the beginning. The available hero classes are:
-    - **Barbarian:** Starts with 8 life points.
-    - **Dwarf:** Starts with 7 life points.
-    - **Elf:** Starts with 6 life points.
-    - **Wizard:** Starts with 4 life points.
-  - Enemies are represented by numbers corresponding to their remaining life points.
+```sh
+make
+./heroquest
+```
 
-- **Game Mechanics:**  
-  - The game is played in turns. On the player's turn, they can perform movement and attack commands for each hero:
-    - **Movement:** Heroes are moved across the grid following specific command formats. They cannot move through walls, obstacles, or enemies.
-    - **Attack:** Heroes attack enemies by rolling combat dice (skulls for hitting, shields for defending). Each hero has unique attack abilities based on their class.
-  - On the computer’s turn (playing as the evil wizard Zargon), enemies are moved toward heroes or attack if adjacent.
-  - When all enemies in a room are defeated, the game automatically moves the player to the next level, where the grid increases in size and difficulty.
+Useful options:
 
-- **Commands:**  
-  - **Move:** Example – `B>L3U2` (move Barbarian 3 spaces left and 2 spaces up).
-  - **Attack:** Example – `D>A*D2` (Dwarf attacks enemy located in cell D2).
-  - **Create/Destroy Enemy:** Allows placement or elimination of an enemy on a specified grid cell.
-  - **End Turn/Quit Game:** Players can signal the end of their turn or quit the game.
+```sh
+./heroquest --seed 42     # Reproduce a dungeon layout
+./heroquest --no-color    # Disable ANSI colors
+./heroquest --no-animation
+./heroquest --animation-delay 40  # Faster animation, in milliseconds
+./heroquest --help        # Show command-line options
+```
+
+The game works in any modern terminal and is particularly pleasant in Ghostty. Terminal capabilities and live window dimensions are detected automatically on POSIX and Windows. Menus, prompts, boards, help, and summaries center when space permits; narrow terminals get intentional centered word wrapping, tighter board cells, and a compact logo. Redirected output contains no clear-screen, centering, animation, or color sequences; ANSI terminals use portable control sequences, and Windows consoles have a native clear-screen fallback. Set `NO_COLOR=1` or `NO_ANIMATION=1` if preferred.
+
+## Commands
+
+Commands are case-insensitive.
+
+| Command | Meaning |
+| --- | --- |
+| `B>L3U2` | Move the Barbarian three cells left and two up |
+| `D>A*E2` | Attack the monster in cell E2 with the Dwarf |
+| `M>E2` | Create a monster on an empty E2, or destroy the monster there |
+| `X` | End the player's turn and let Zargon act |
+| `Q` | Quit after confirmation |
+| `H` | Display help |
+
+Each living hero can move once and attack once per turn, in either order:
+
+- Barbarian: 8 movement; attacks an orthogonally adjacent monster.
+- Dwarf: 6 movement; attacks any adjacent monster, including diagonally.
+- Elf: 12 movement; attacks a non-adjacent monster in the same row or column with clear line of sight.
+- Wizard: 10 movement; attacks any monster in the same row or column, ignoring obstacles.
+
+The status panel shows whether each hero's move and attack are ready or already used.
+
+## Dungeon rules
+
+- Level 1 starts with one room. Each cleared level increases both board dimensions and adds another room.
+- Rooms are produced through randomized recursive partitioning, with preserved door connectivity.
+- Every room contains at least one piece of furniture and between one and the difficulty's maximum number of monsters.
+- Furniture placement is rejected if it would disconnect walkable dungeon space.
+- Zargon uses breadth-first pathfinding. A monster either moves up to ten cells toward a hero or attacks an orthogonally adjacent hero.
+- Hero movement, combat, monster pursuit, and level transitions animate in interactive terminals. Moving markers on ASCII-only borders make every frame visible without Unicode or terminal-specific graphics. Zargon's animation budget keeps large late-game turns brisk.
+- Heroes retain their remaining health between levels. The game ends when all heroes die or the player quits.
+- Column labels continue as `AA`, `AB`, and so on when the dungeon grows past `Z`.
+- The HUD and final run summary track turns survived, monsters defeated, and damage dealt/taken.
+
+## Verification
+
+Run the automated checks with:
+
+```sh
+make test
+make sanitize
+```
+
+The suite covers command parsing, coordinate conversion, all four attack styles, action limits, monster creation/destruction, monster AI, board invariants, enemy difficulty ranges, and connected generation across many levels.
+
+The code is warning-clean under strict Clang/GCC-style flags and is organized as follows:
+
+- `HeroQuest.c` — terminal interface, game loop, transitions, and run summary
+- `engine.c` — board generation, actions, combat, AI, and rendering
+- `parser.c` — safe command and coordinate parsing
+- `terminal.c` — portable terminal detection, clearing, and timing
+- `heroquest.h` — shared game model and public interfaces
+- `tests.c` — automated verification, enabled with `-DHQ_TESTS`
 
 ## Authors
 
-This project was developed as a part of the Programming II course by two first-year students:
-- **Anestis Archontopoulos**
-- **Nikolas Potaris**
+- Anestis Archontopoulos
+- Nikolas Potaris
 
-Each contributed to the coding, design, and testing phases of the project, ensuring that all functionalities, such as grid generation, pathfinding, and turn-based gameplay, meet the project requirements.
-
----
-
-
-Good luck and have fun!
-
-
-![lol](https://github.com/user-attachments/assets/7f058792-bdd2-45f6-955f-a053f9f4cb85)
-
-<br>
-<br>
-<br>
-<br>
-<br>
-<br>
-
-
-<div align="center">
-
-[![In the End - Linkin Park](https://img.youtube.com/vi/eVTXPUF4Oz4/0.jpg)](https://www.youtube.com/watch?v=eVTXPUF4Oz4)
-
-*I tried so hard*  
-*And got so far*  
-*But in the end*  
-*It doesn't even matter*  
-*I had to fall*  
-*To lose it all*  
-*But in the end*  
-*It doesn't even matter*
-
-</div>
-
-
-
+The original repository did not contain the authors' student registration numbers. Add them to the comment at the top of `HeroQuest.c` before an academic submission, as required by the assignment PDF.
