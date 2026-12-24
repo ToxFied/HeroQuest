@@ -6,6 +6,7 @@ signal wants(what: StringName)
 
 var stage := HomeStage.new()
 var _zargon := ZargonBox.new()
+var _update: Button
 var _date := Time.get_date_string_from_system()
 
 
@@ -58,7 +59,11 @@ func _ready() -> void:
 	_add(menu, "Collection", &"collection")
 	_add(menu, "Settings", &"settings")
 	_add(menu, "How to play", &"help")
+	_update = _add(menu, "", &"update")
+	_update.add_theme_color_override("font_color", Ui.GOLD)
 	_add(menu, "Quit", &"quit")
+	Updates.changed.connect(_offer)
+	_offer()
 	first.grab_focus.call_deferred()
 
 	var makers := Ui.button("From the 2025 original by %s" % " and ".join(Lore.AUTHORS), func() -> void: wants.emit(&"credits"), 27)
@@ -66,6 +71,13 @@ func _ready() -> void:
 	makers.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	makers.position += Vector2(80, -22)
 	ui.add_child(makers)
+
+	var version := Ui.label(Updates.version, 27)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.position += Vector2(-28, -22)
+	ui.add_child(version)
 
 	_zargon.show_face = false
 	_zargon.mood_changed.connect(stage.table.mood)
@@ -77,6 +89,11 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# The bubble hangs on the left of his face.
 	_zargon.position = stage.mouth() + Vector2(-ZargonBox.WIDTH - 92, -236)
+
+
+func _offer() -> void:
+	_update.visible = Updates.waiting != ""
+	_update.text = ("Update to %s" if Updates.page == "" else "Get version %s") % Updates.waiting
 
 
 func _add(menu: Control, text: String, what: StringName) -> Button:
