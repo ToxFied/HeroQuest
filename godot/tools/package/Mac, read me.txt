@@ -1,0 +1,10 @@
+HeroQuest
+
+Move HeroQuest to Applications and open it. The Mac will refuse, because nobody paid Apple
+to know who we are. Open System Settings, Privacy & Security, scroll down and click
+"Open Anyway". It only asks once.
+
+Saves live in ~/Library/Application Support/Godot/app_userdata/HeroQuest.
+
+To send a friend your dungeon: finish a run, press "Copy a challenge", and have them paste
+it where it says "Seed or code" when they start a new game.
