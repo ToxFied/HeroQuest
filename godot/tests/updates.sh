@@ -22,10 +22,11 @@ P
 play() { # seconds
 	if [ -n "$app" ]; then set -- "$1" "$app"; else set -- "$1" godot --main-pack "$old"; fi
 	seconds=$1; shift
-	"$@" --headless -- "--updates=http://127.0.0.1:$port/" >"$work/log" 2>&1 &
+	# The game has to quit by itself: a release build holds back what it prints, and a kill loses it.
+	"$@" --headless --max-fps 60 --quit-after $((seconds * 60)) -- "--updates=http://127.0.0.1:$port/" >"$work/log" 2>&1 &
 	game=$!
-	sleep "$seconds"
-	kill $game 2>/dev/null
+	for wait in $(seq $((seconds + 20))); do kill -0 $game 2>/dev/null || break; sleep 1; done
+	kill $game 2>/dev/null && echo "The game did not quit." >>"$work/log"
 	wait $game 2>/dev/null
 	sed -n 's/^HeroQuest \([0-9.]*\)$/\1/p' "$work/log"
 }
@@ -37,6 +38,7 @@ note() { find "$HOME" -name current.json -exec cat {} \;; }
 base=${BASE:-dev}
 echo '{"broken' >"$work/site/latest.json"
 first=$(play 6)
+[ -n "$first" ] || { echo "FAILED: the game never said its version"; cat "$work/log"; exit 1; }
 expect "bad news from the server is ignored" "" "$(note)"
 offer "$version" "$new" "another"
 play 6 >/dev/null
