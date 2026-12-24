@@ -87,6 +87,7 @@ func _title_choice(what: StringName) -> void:
 			var roll := Credits.new()
 			roll.finished.connect(func() -> void: _toast.push(Profile.tally(&"credits")))
 			_overlays.add_child(roll)
+		&"update": Updates.install()
 		&"quit": get_tree().quit()
 
 

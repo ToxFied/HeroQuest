@@ -566,6 +566,15 @@ func _test_new_monsters() -> void:
 	var spider := _foe(d, &"spider", Vector2i(10, 6))
 	await Minds.act(d, spider)
 	check(barbarian.has_status(&"rooted") and barbarian.move_points() == 0, "webs pin heroes down")
+	var medic := _foe(d, &"shaman", Vector2i(10, 2), 4)
+	var healed: Array[bool] = []
+	for i in 4:
+		medic.hp = 1
+		await Minds.act(d, medic)
+		healed.append(medic.hp > 1)
+		d._tick(medic)
+	check(healed == [true, false, true, false], "a shaman looks after herself every other turn")
+	await d.damage(medic, 9, &"attack", barbarian)
 	var dead := _foe(d, &"skeleton", Vector2i(3, 3), 4)
 	await d.damage(dead, 9, &"attack", barbarian)
 	var boss := _foe(d, &"necromancer", Vector2i(5, 3))

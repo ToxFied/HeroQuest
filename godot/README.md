@@ -28,6 +28,8 @@ tools/package.sh
 
 Makes `export/HeroQuest-Windows.zip` (47 MB) and `export/HeroQuest-Mac.zip` (68 MB) in under a minute, each with a short read me and the licences. Most of that is Godot itself; the game is 14 MB. It needs Godot's export templates (Editor, Manage Export Templates). Neither build is signed with a paid certificate, so Windows and macOS warn the first time. The read me says what to click.
 
+Installed copies update themselves. The game looks for a new version when it starts and every half hour, downloads it (14 MB) while you play, and starts it the next time you open the game. The title screen offers a restart when one is ready. `src/updates.gd` does the work, and `scripts/release.sh` sends the updates.
+
 | Input | Does |
 | --- | --- |
 | Left click | Walk, attack, open, pick a hero |
@@ -63,5 +65,7 @@ tests/run.sh
 ```
 
 Runs the rules, the screens (headless, with real input events) and a few hundred bot games. Takes under a minute and prints win rates per difficulty and party size.
+
+`tests/updates.sh` plays out an update with two exported packs. The release script runs it on the finished Mac app.
 
 Fonts are Jacquard, Jersey and VT323, under the OFL. The licences are next to them in `assets/fonts`.

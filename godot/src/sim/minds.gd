@@ -156,10 +156,14 @@ static func _flit(d: Dungeon, m: Unit) -> void:
 static func _shaman(d: Dungeon, m: Unit) -> bool:
 	var hurt: Unit = null
 	for other in d.awake_monsters():
+		if other == m and m.cooldowns.get(&"self_care", 0) > 0:
+			continue
 		if other.hp < other.max_hp() and _sees(d, m, other, 6):
 			if hurt == null or other.max_hp() - other.hp > hurt.max_hp() - hurt.hp:
 				hurt = other
 	if hurt:
+		if hurt == m:
+			m.cooldowns[&"self_care"] = 2  # Every turn would keep her alive forever against a weak hero.
 		await d.view.play(&"cast", {"unit": m, "cell": hurt.pos, "style": &"heal"})
 		await d.note("%s patches up %s." % [m.title, hurt.title if hurt != m else "nobody but %s" % m.title.get_slice(" ", 0)])
 		await d.heal(hurt, 2)
