@@ -1,0 +1,13 @@
+HeroQuest
+
+Unzip this folder first, then run HeroQuest.exe.
+
+Windows will say it protected your PC, because nobody paid Microsoft to know who we are.
+Click "More info", then "Run anyway". It only asks once. The very first start can take
+half a minute while your graphics card reads the rulebook.
+
+It needs 64-bit Windows 10 or newer. If it runs slowly, turn the quality down under
+Settings, Display. Saves live in %APPDATA%\Godot\app_userdata\HeroQuest.
+
+To send a friend your dungeon: finish a run, press "Copy a challenge", and have them paste
+it where it says "Seed or code" when they start a new game.

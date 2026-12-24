@@ -1,5 +1,7 @@
 # HeroQuest
 
+There is also a full remake in Godot with 3D dungeons, pixel art heroes and a Zargon who cheats. See [`godot/`](godot/README.md).
+
 A complete terminal adaptation of the Programming II HeroQuest assignment. Choose a party, explore an increasingly large dungeon, fight monsters, and survive as many levels as possible while Zargon closes in.
 
 The implementation follows the rules in [`project1.pdf`](project1.pdf): dynamically allocated boards, difficulty-based enemies, class-specific movement and attacks, combat dice, turn-based monster AI, monster creation/destruction, and unbounded level progression.
