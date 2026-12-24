@@ -93,7 +93,7 @@ func _process(_delta: float) -> void:
 
 func _offer() -> void:
 	_update.visible = Updates.waiting != ""
-	_update.text = ("Restart to update to %s" if Updates.page == "" else "Download version %s") % Updates.waiting
+	_update.text = ("Update to %s" if Updates.page == "" else "Get version %s") % Updates.waiting
 
 
 func _add(menu: Control, text: String, what: StringName) -> Button:
