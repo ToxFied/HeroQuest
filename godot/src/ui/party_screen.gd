@@ -18,16 +18,20 @@ var _stage := PartyStage.new()
 var _spots: Dictionary[StringName, Control] = {}
 var _names: Dictionary[StringName, Label] = {}
 var _shown: StringName
+var _was: StringName  ## Who was tapped last.
 var _panel := Ui.column(18)
 var _about := Ui.column(8)
 var _moves := Ui.column(10)
 var _level: Choice
 var _grudge_words := Ui.label("", 27)
-var _note := Ui.wrapped("", 500, 22)
+var _note := Ui.wrapped("", 500 if not Touch.on else 910, 22)
 var _score := Ui.label("", 27, Ui.GOLD)
 var _seed := LineEdit.new()
 var _start: Button
-var _head := Ui.label("", 86, Ui.WHITE, true)
+var _head := Ui.label("", 86 if not Touch.on else 64, Ui.WHITE, true)
+var _who: Array[Control] = []  ## The two halves of the panel. A phone shows one at a time.
+var _how: Control
+var _swap: Button
 
 
 func _ready() -> void:
@@ -36,9 +40,10 @@ func _ready() -> void:
 	add_child(_stage)
 	_party = _party.filter(func(k: StringName) -> bool: return Profile.unlocked(k))
 	_seconds = _seconds.filter(func(k: StringName) -> bool: return Profile.has_kit(k))
-	add_child(Ui.shade(0.5))
+	add_child(Ui.shade(0.5 if not Touch.on else 0.38))
 	_head.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	add_child(Ui.centre_text(_head))
+	_head.visible = not Touch.on
 	for kind in Defs.HERO_ORDER:
 		_hero(kind)
 
@@ -49,18 +54,31 @@ func _ready() -> void:
 	line.add_child(_about)
 	_moves.custom_minimum_size.x = 470
 	line.add_child(_moves)
-	line.add_child(_rules())
+	_how = _rules()
+	line.add_child(_how)
+	_who = [_about, _moves]
 
 	var foot := Ui.row(18)
 	foot.add_child(Ui.button("Back", func() -> void: back.emit(), 40))
-	foot.add_child(Ui.gap(12))
-	foot.add_child(Ui.label("Seed or code", 27))
+	var seeds := foot
+	if Touch.on:
+		_swap = Ui.button("", func() -> void: _turn_page(not _how.visible), 40)
+		foot.add_child(_swap)
+		seeds = Ui.row(12)
+		_how.add_child(seeds)
+	else:
+		foot.add_child(Ui.gap(12))
+	seeds.add_child(Ui.label("Seed or code", 27))
 	_seed.text = str(randi() % 1000000)
 	_seed.custom_minimum_size.x = 220
 	_seed.max_length = 400
 	_seed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_seed.text_changed.connect(_read_code)
-	foot.add_child(_seed)
+	seeds.add_child(_seed)
+	if Touch.on:
+		seeds.add_child(Ui.button("Paste", func() -> void:
+			_seed.text = DisplayServer.clipboard_get().strip_edges().left(400)
+			_read_code(_seed.text), 27))
 	var rest := Ui.gap(0)
 	rest.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(rest)
@@ -75,6 +93,15 @@ func _ready() -> void:
 		_stage.pick(kind, kind in _party, true)
 	_describe(_party[0])
 	_refresh()
+	if Touch.on:
+		_turn_page(false)
+
+
+func _turn_page(rules: bool) -> void:
+	_how.visible = rules
+	for half in _who:
+		half.visible = not rules
+	_swap.text = "Heroes" if rules else "Rules"
 
 
 func _process(_delta: float) -> void:
@@ -82,12 +109,12 @@ func _process(_delta: float) -> void:
 		var box := _stage.frame(kind)
 		_spots[kind].position = box.position
 		_spots[kind].size = box.size + Vector2(0, 50)
-		_names[kind].position = Vector2(box.position.x, box.end.y + 16).round()
+		_names[kind].position = Vector2(box.position.x, box.end.y + (16 if not Touch.on else 4)).round()
 		_names[kind].size.x = box.size.x
 	_panel.size = _panel.get_combined_minimum_size()
-	var by := Fit.scale_for(_panel.size, size * Vector2(0.94, 0.41))
+	var by := Fit.scale_for(_panel.size, size * (Vector2(0.94, 0.41) if not Touch.on else Vector2(0.92, 0.52)))
 	_panel.scale = Vector2.ONE * by
-	_panel.position = Vector2((size.x - _panel.size.x * by) / 2, size.y - _panel.size.y * by - 18).round()
+	_panel.position = Vector2((size.x - _panel.size.x * by) / 2, size.y - _panel.size.y * by - (18 if not Touch.on else 6) - Touch.keyboard(get_viewport())).round()
 
 
 func _hero(kind: StringName) -> void:
@@ -98,13 +125,19 @@ func _hero(kind: StringName) -> void:
 	spot.gui_input.connect(func(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
 		if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-			_toggle(kind))
+			# The first tap reads about them, the next one picks them.
+			if not Touch.on or _was == kind:
+				_toggle(kind)
+			_was = kind)
 	spot.mouse_entered.connect(func() -> void:
 		Sound.play("hover")
 		_describe(kind))
 	add_child(spot)
 	_spots[kind] = spot
 	var title := Hud._outlined(Ui.centre_text(Ui.label(d.title if open else str(Profile.LOCKED[kind][1]), 27, d.color if open else Ui.WHITE)))
+	if Touch.on and not open:
+		title.add_theme_font_size_override("font_size", 20)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_names[kind] = title
 	add_child(title)
 
@@ -198,7 +231,7 @@ func _toggle(kind: StringName) -> void:
 
 func _rules() -> Control:
 	var rules := Ui.column(2)
-	rules.custom_minimum_size.x = 500
+	rules.custom_minimum_size.x = 500 if not Touch.on else 910
 	_level = Choice.make(["Easy", "Medium", "Impossible"], _last_level, 40)
 	_level.picked.connect(func(_i: int) -> void:
 		_refresh()
@@ -212,7 +245,7 @@ func _rules() -> Control:
 		line.add_child(_step("+", 1))
 		rules.add_child(Ui.flush(line))
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 3 if not Touch.on else 5
 	grid.add_theme_constant_override("h_separation", 0)
 	grid.add_theme_constant_override("v_separation", 0)
 	for id: StringName in Run.mutator_defs:
@@ -220,7 +253,7 @@ func _rules() -> Control:
 	rules.add_child(Ui.flush(grid))
 	rules.add_child(Ui.gap(0, 2))
 	_note.text = Defs.DIFFICULTY_NOTES[_level.at + 1]
-	_note.custom_minimum_size.y = 48
+	_note.custom_minimum_size.y = 48 if not Touch.on else 26
 	rules.add_child(_note)
 	return rules
 
@@ -229,7 +262,7 @@ func _step(sign_of: String, by: int) -> Button:
 	var b := Ui.tighten(Ui.button(sign_of, func() -> void:
 		_grudge = clampi(_grudge + by, 0, Profile.grudge_limit())
 		_note.text = _grudge_note()
-		_refresh(), 27), 1)
+		_refresh(), 27), 1 if not Touch.on else 8)
 	b.mouse_entered.connect(func() -> void: _note.text = _grudge_note())
 	return b
 
@@ -243,7 +276,7 @@ func _grudge_note() -> String:
 
 func _rule(id: StringName) -> Button:
 	var m := Run.mutator_defs[id]
-	var b := Ui.tighten(Ui.button(m.title, func() -> void: pass, 27), 1)
+	var b := Ui.tighten(Ui.button(m.title, func() -> void: pass, 27), 1 if not Touch.on else 8)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size.x = 172
 	b.add_theme_color_override("font_color", Ui.DIM)

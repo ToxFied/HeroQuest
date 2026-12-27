@@ -12,14 +12,17 @@ var _bind_button: Button
 
 
 func _ready() -> void:
-	body.add_child(Ui.label("Settings", 86, Ui.WHITE, true))
+	if not Touch.on:
+		body.add_child(Ui.label("Settings", 86, Ui.WHITE, true))
 	var page := Ui.row(60)
-	page.custom_minimum_size = Vector2(1360, 600)
+	page.custom_minimum_size = Vector2(1360, 600) if not Touch.on else Vector2(1290, 420)
 	body.add_child(page)
-	var tabs := Choice.make(TABS, _tab, 40, true)
+	# A phone has no keys to change.
+	var names := TABS.filter(func(t: String) -> bool: return t != "Controls" or not Touch.on)
+	var tabs := Choice.make(names, maxi(0, names.find(TABS[_tab])), 40, true)
 	tabs.custom_minimum_size.x = 280
 	tabs.picked.connect(func(i: int) -> void:
-		_tab = i
+		_tab = TABS.find(names[i])
 		_fill())
 	page.add_child(Ui.flush(tabs))
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -56,12 +59,15 @@ func _fill() -> void:
 			_slider("Music", "music", 0, 1)
 			_slider("Effects", "effects", 0, 1, func() -> void: Sound.play("hit0"))
 			_slider("Zargon", "voice", 0, 1, func() -> void: Sound.speak("Oh good. Customers.", &"smug"))
-			_switch("Mute in the background", "mute_unfocused")
+			if not Touch.on:
+				_switch("Mute in the background", "mute_unfocused")
 		1:
-			_choice("Window", "window", ["Windowed", "Borderless", "Fullscreen"])
+			if not Touch.on:
+				_choice("Window", "window", ["Windowed", "Borderless", "Fullscreen"])
 			_choice("Quality", "quality", ["Low", "Medium", "High"])
 			_choice("Frame limit", "frame_cap", ["None", "30", "60", "120"])
-			_switch("Vertical sync", "vsync")
+			if not Touch.on:
+				_switch("Vertical sync", "vsync")
 			_switch("Background blur", "blur")
 			_slider("Brightness", "brightness", 0.7, 1.4)
 		2:
@@ -87,7 +93,7 @@ func _fill() -> void:
 
 func _line(title: String) -> HBoxContainer:
 	var line := Ui.row(16)
-	line.custom_minimum_size.y = 58
+	line.custom_minimum_size.y = 58 if not Touch.on else 66
 	var l := Ui.label(title, 40)
 	l.custom_minimum_size.x = 580
 	line.add_child(l)

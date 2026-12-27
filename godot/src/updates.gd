@@ -5,6 +5,8 @@ extends Node
 ## autoload, so the pack is in before any other script loads. Don't use the game's own classes
 ## here: they would come from the old version. This file always runs from the installed game, so
 ## later versions have to keep using it the way title_screen.gd does now.
+##
+## Phones work the same way. The first install is an APK, and later versions arrive here.
 
 signal changed
 
@@ -26,7 +28,8 @@ var _note := {}  ## The downloaded version, its file and hash, and how often it 
 
 func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--updates="):
+		# Not on Android, where any other app could start the game with one.
+		if arg.begins_with("--updates=") and not OS.has_feature("android"):
 			_home = arg.trim_prefix("--updates=")
 	if not _installed():
 		return
@@ -57,6 +60,10 @@ func _ready() -> void:
 func install() -> void:
 	if page != "":
 		OS.shell_open(page)
+		return
+	if OS.has_feature("android"):
+		# Android starts the app again by itself when it is asked for another copy of it.
+		OS.create_instance([])
 		return
 	OS.set_restart_on_exit(true, OS.get_cmdline_args())
 	get_tree().quit()

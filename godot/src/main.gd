@@ -8,9 +8,12 @@ var _overlays := Control.new()
 var _curtain := Ui.backdrop()
 var _toast := Toast.new()
 var _changing := false
+var _touch := Touch.new()
 
 
 func _ready() -> void:
+	Touch.me = _touch
+	add_child(_touch)
 	_layer.layer = 10
 	add_child(_layer)
 	_overlays.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,6 +48,8 @@ func _show(screen: Node, ready: Callable = Callable()) -> void:
 	_screen = screen
 	add_child(screen)
 	move_child(screen, 0)
+	if screen is CampScreen:
+		(screen as CampScreen).leave.connect(_leave_camp)
 	if ready.is_valid():
 		ready.call()
 	# Let shaders and shadows settle before showing anything.
@@ -53,7 +58,7 @@ func _show(screen: Node, ready: Callable = Callable()) -> void:
 	_changing = false
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	create_tween().tween_property(_curtain, "material:shader_parameter/shut", 0.0, 0.45).from(1.0)
-	Settings.tune()
+	Settings.tune(screen is DungeonScreen)
 
 
 func title() -> void:
@@ -159,6 +164,18 @@ func camp() -> void:
 	_show(s, func() -> void: s.start(run))
 
 
+## Only the back button on a phone gets here.
+func _leave_camp() -> void:
+	if _overlays.get_child_count() > 0:
+		return
+	var sure := ConfirmBox.new()
+	sure.ask("Back to the title? This camp starts over later.", "Leave", "Stay")
+	sure.answered.connect(func(yes: bool) -> void:
+		if yes:
+			title())
+	_overlays.add_child(sure)
+
+
 func _end(reason: String) -> void:
 	Run.clear_save()
 	_toast.push(Profile.learn(run))
@@ -193,5 +210,9 @@ func _pause_choice(what: StringName) -> void:
 		&"help": _overlays.add_child(HelpPanel.new())
 		&"settings": _overlays.add_child(SettingsPanel.new())
 		&"collection": _overlays.add_child(Collection.new())
+		&"command":
+			for o: Overlay in _overlays.get_children():
+				o.close()
+			(_screen as DungeonScreen).hud.open_console()
 		&"title": title()
 		&"give_up": _end("Walked out")

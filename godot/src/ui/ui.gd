@@ -146,6 +146,9 @@ static func tighten(b: Button, air: int) -> Button:
 ## A menu line that also works with the arrow keys and Enter.
 static func menu_button(text: String, action: Callable, size: int = 40) -> Button:
 	var b := button(text, action, size)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	if Touch.on:
+		return b
 	var lit := StyleBoxFlat.new()
 	lit.bg_color = Color.WHITE
 	lit.set_content_margin_all(6)
@@ -155,7 +158,6 @@ static func menu_button(text: String, action: Callable, size: int = 40) -> Butto
 	b.add_theme_stylebox_override("focus", lit)
 	b.add_theme_color_override("font_focus_color", Color.BLACK)
 	b.mouse_entered.connect(b.grab_focus)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return b
 
 

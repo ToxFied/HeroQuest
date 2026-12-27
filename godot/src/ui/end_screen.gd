@@ -18,18 +18,19 @@ func start(run: Run, reason: String, table: Array[Dictionary], place: int) -> vo
 	Sound.place("")
 	Sound.play("win" if won else "lose")
 	var body := Ui.column(12)
-	add_child(Ui.centred(body))
+	var page := Ui.centred(body)
+	add_child(page)
 	_face.atlas = Ui.keep("res://assets/tiles/giant.png")
 	_mood(&"neutral")
 	_head.texture = _face
 	_head.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_head.custom_minimum_size = Vector2(320, 252)
+	_head.custom_minimum_size = Vector2(320, 252) if not Touch.on else Vector2(160, 126)
 	_head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(_head)
 	_zargon.show_face = false
 	_zargon.mood_changed.connect(_mood)
 	add_child(_zargon)
-	body.add_child(Ui.centre_text(Ui.label("Zargon flips the table" if won else "The dungeon wins", 129, Ui.GOLD if won else Ui.RED, true)))
+	body.add_child(Ui.centre_text(Ui.label("Zargon flips the table" if won else "The dungeon wins", 129 if not Touch.on else 86, Ui.GOLD if won else Ui.RED, true)))
 	body.add_child(Ui.centre_text(Ui.label("You win. He says it doesn't count." if won else "%s on floor %d, %s" % [reason, run.depth, run.floor_title()], 27)))
 
 	var middle := Ui.row(40)
@@ -86,7 +87,16 @@ func start(run: Run, reason: String, table: Array[Dictionary], place: int) -> vo
 	foot.add_child(Ui.button("Same party again", func() -> void: wants.emit(&"again"), 40))
 	foot.add_child(Ui.button("New game", func() -> void: wants.emit(&"new"), 40))
 	foot.add_child(Ui.button("Title", func() -> void: wants.emit(&"title"), 40))
-	body.add_child(foot)
+	if Touch.on:
+		# The page may scroll, and these have to stay in reach.
+		foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		foot.offset_bottom = -6
+		add_child(foot)
+		page.offset_bottom = -64
+		page.clip_contents = true
+	else:
+		body.add_child(foot)
 	await get_tree().create_timer(0.9).timeout
 	_zargon.say(Lore.line(&"win" if won else &"lose", run), &"win" if won else &"lose")
 
@@ -97,4 +107,4 @@ func _mood(id: StringName) -> void:
 
 
 func _process(_delta: float) -> void:
-	_zargon.position = _head.global_position + Vector2(-ZargonBox.WIDTH - 24, 70)
+	_zargon.position = _head.global_position + (Vector2(-ZargonBox.WIDTH - 24, 70) if not Touch.on else Vector2(-ZargonBox.WIDTH - 24, 10))

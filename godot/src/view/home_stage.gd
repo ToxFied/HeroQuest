@@ -181,7 +181,7 @@ func _aim() -> void:
 
 func _process(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
-	var mouse := (get_viewport().get_mouse_position() / view - Vector2(0.5, 0.5)).clampf(-0.6, 0.6)
+	var mouse := Vector2.ZERO if Touch.on else (get_viewport().get_mouse_position() / view - Vector2(0.5, 0.5)).clampf(-0.6, 0.6)
 	_lean = _lean.lerp(mouse, 1.0 - exp(-3.0 * delta))
 	_aim()
 	var t := Time.get_ticks_msec() / 1000.0

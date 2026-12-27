@@ -5,7 +5,7 @@ signal wants(what: StringName)
 
 var run: Run
 var _sure := false
-var _menu := Ui.column(2)
+var _menu := Ui.column(2 if not Touch.on else 8)
 
 
 func _ready() -> void:
@@ -13,11 +13,15 @@ func _ready() -> void:
 	body.add_child(page)
 	page.add_child(_menu)
 	_menu.custom_minimum_size.x = 620
-	_menu.add_child(Ui.flush(Ui.label("Paused", 129, Ui.WHITE, true), 0))
-	_add("Resume", close).grab_focus.call_deferred()
+	_menu.add_child(Ui.flush(Ui.label("Paused", 129 if not Touch.on else 86, Ui.WHITE, true), 0))
+	var first := _add("Resume", close)
+	if not Touch.on:
+		first.grab_focus.call_deferred()
 	_add("How to play", func() -> void: wants.emit(&"help"))
 	_add("Settings", func() -> void: wants.emit(&"settings"))
 	_add("Collection", func() -> void: wants.emit(&"collection"))
+	if Touch.on:
+		_add("Type a command", func() -> void: wants.emit(&"command"))
 	_add("Quit to title, restart this floor later", func() -> void: wants.emit(&"title"))
 	var leave := _add("Give up", func() -> void: pass)
 	leave.pressed.connect(func() -> void:

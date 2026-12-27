@@ -4,6 +4,7 @@ extends Node
 ## Before the first floor there is only something to take along.
 
 signal done(route: Places.Route)
+signal leave  ## The back button on a phone.
 
 const UPGRADES := 2
 
@@ -46,16 +47,23 @@ func start(p_run: Run) -> void:
 
 
 func _process(_delta: float) -> void:
-	_zargon.position = stage.head() + Vector2(-ZargonBox.WIDTH - 110, -20)
+	_zargon.position = stage.head() + Vector2(-ZargonBox.WIDTH - 110, -20 if not Touch.on else -80)
+	if Touch.on:
+		_zargon.position.y = maxf(_zargon.position.y, -10)
 	_foot.size = _foot.get_combined_minimum_size()
-	var by := Fit.scale_for(_foot.size, _ui.size * Vector2(0.96, 0.62))
+	var sides := Touch.edges(get_viewport())
+	var room := _ui.size * Vector2(0.96, 0.62) if not Touch.on else _ui.size - Vector2(maxf(sides.x, sides.y) * 2, 24)
+	var by := Fit.scale_for(_foot.size, room)
 	_foot.scale = Vector2.ONE * by
-	_foot.position = Vector2((_ui.size.x - _foot.size.x * by) / 2, _ui.size.y - _foot.size.y * by - 22).round()
+	_foot.position = Vector2((_ui.size.x - _foot.size.x * by) / 2, _ui.size.y - _foot.size.y * by - (22 if not Touch.on else 10)).round()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_ESCAPE and Touch.on:
+		leave.emit()
 		return
 	var i := key.keycode - KEY_1
 	if i >= 0 and i < _takes.size():
@@ -218,6 +226,8 @@ func _shop(first: bool = true) -> void:
 				Sound.play("heal")
 				_zargon.say(Lore.line(&"revive", run), &"revive")
 				_bought({}, price)))
+	if Touch.on:
+		grid.columns = _shop_columns(grid.get_child_count())
 	_foot.add_child(grid)
 	var foot := Ui.row(26)
 	for h in run.living():
@@ -233,6 +243,19 @@ func _shop(first: bool = true) -> void:
 	go.add_theme_color_override("font_color", Ui.GOLD)
 	foot.add_child(go)
 	_foot.add_child(foot)
+
+
+## Whichever way of stacking them leaves the words biggest.
+func _shop_columns(rows: int) -> int:
+	var best := 3
+	var most := 0.0
+	for across: int in [3, 2, 1]:
+		var need := Vector2(across * (ShopRow.SIZE.x + 10), ceilf(rows / float(across)) * (ShopRow.SIZE.y + 10) + 190)
+		var by := Fit.scale_for(need, _ui.size - Vector2(80, 24))
+		if by > most * 1.15:
+			most = by
+			best = across
+	return best
 
 
 static func _push() -> Control:

@@ -9,6 +9,7 @@ export extra
 {
 	for part in maps goals rules; do echo "$part 0"; done
 	for part in resume win typed menus moves extras; do echo "$part ui"; done
+	echo "fingers ui --touch"
 	for party in 0 1 2 3 4; do
 		for difficulty in easy medium impossible; do echo "$difficulty $party"; done
 	done
@@ -17,11 +18,11 @@ export extra
 	export HOME="$out/home_$0$1"
 	mkdir -p "$HOME"
 	if [ "$1" = ui ]; then
-		godot --headless --path . res://tests/ui_tests.tscn -- --part=$0
+		godot --headless --path . res://tests/ui_tests.tscn -- --part=$0 $2
 	else
 		godot --headless --path . --script tests/run_tests.gd -- --part=$0 --party=$1 $extra
 	fi >"$out/$0$1.log" 2>&1 || touch "$out/failed"'
-for part in maps goals rules resume win typed menus moves extras easy medium impossible; do
+for part in maps goals rules resume win typed menus moves extras fingers easy medium impossible; do
 	cat "$out/$part"*.log | grep "checks\|wins\|FAIL\|SCRIPT ERROR"
 done
 code=0

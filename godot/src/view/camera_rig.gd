@@ -12,6 +12,7 @@ var bounds := Rect2(0, 0, 20, 20)
 var drift := false
 var pitch := PITCH
 var lowered := 0.0  ## Looks this much lower, as a share of the zoom, to make room for a bar at the bottom.
+var covered := 0.0  ## How much of the left is behind a panel, as a share of the height. The middle moves over.
 var _sweep: Tween
 var _shake := 0.0
 var _zoom_now := 15.0
@@ -82,6 +83,15 @@ func pan(by: Vector2) -> void:
 	look(focus + Vector3(by.x, 0, by.y))
 
 
+## A finger dragging the table around. It keeps hold of the spot it touched.
+func grab(by: Vector2, screen: float) -> void:
+	if _sweep:
+		return
+	var unit := 2.0 * tan(deg_to_rad(FOV / 2.0)) * _zoom_now / screen
+	look(focus - Vector3(by.x * unit, 0, by.y * unit / sin(deg_to_rad(pitch))))
+	position = focus
+
+
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount * Settings.shake)
 
@@ -104,7 +114,7 @@ func _place() -> void:
 	var wobble := Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * _shake
 	camera.position = back * _zoom_now + wobble
 	camera.rotation_degrees = Vector3(-pitch, 0, 0)
-	camera.position -= camera.basis.y * lowered * _zoom_now
+	camera.position -= camera.basis.y * lowered * _zoom_now + camera.basis.x * covered * tan(deg_to_rad(FOV / 2.0)) * _zoom_now
 	_lens.dof_blur_far_distance = _zoom_now + 5.0
 	_lens.dof_blur_far_transition = 7.0
 	_lens.dof_blur_near_distance = _zoom_now - 5.5

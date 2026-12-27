@@ -31,7 +31,7 @@ func _ready() -> void:
 	_view.size = SIZE
 	_view.own_world_3d = true
 	_view.transparent_bg = true
-	_view.msaa_3d = Viewport.MSAA_4X
+	_view.msaa_3d = Viewport.MSAA_4X if not Touch.on else Viewport.MSAA_2X
 	_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_view)
 	_view.add_child(_root)

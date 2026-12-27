@@ -103,7 +103,9 @@ func _environment() -> void:
 	lamp.omni_range = 6.5 if _dark else 9.0
 	lamp.omni_attenuation = 1.1
 	lamp.shadow_opacity = 0.75
-	lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
+	# The cheaper kind. Phones without Vulkan can't do it.
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		lamp.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID
 	add_child(lamp)
 
 

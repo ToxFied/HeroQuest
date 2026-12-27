@@ -46,14 +46,16 @@ func _ready() -> void:
 	box.material = crt
 	box.resized.connect(func() -> void: crt.set_shader_parameter("size", box.size))
 	add_child(box)
+	if Touch.on:
+		_keys(box)
 	_glass.disable_3d = true
 	_glass.gui_disable_input = true
 	box.add_child(_glass)
 	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_page.draw.connect(_paint)
 	_glass.add_child(_page)
-	var out := Ui.button("Esc", close, 27)
-	out.position = Vector2(26, 18)
+	var out := Ui.button("Esc" if not Touch.on else "Quit", close, 27)
+	out.position = Vector2(26, 18) + Vector2(Touch.edges(get_viewport()).x, 0)
 	add_child(out)
 	Sound.music("")
 	Sound.place("fans")
@@ -61,6 +63,28 @@ func _ready() -> void:
 		Sound.music("title")
 		Sound.place("fire"))
 	_menu()
+
+
+## The keyboard goes next to the screen, and tapping the screen hurries it along.
+func _keys(box: Control) -> void:
+	var pad := KeyPad.new(GREEN)
+	add_child(pad)
+	pad.typed.connect(func(letter: String) -> void: _type(letter))
+	pad.erased.connect(_erase)
+	pad.entered.connect(_enter)
+	gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.is_pressed():
+			_quick = true)
+	var fit := func() -> void:
+		var room := pad.get_combined_minimum_size()
+		var by := minf(1.0, (size.y - 24) / room.y)
+		var edge := Touch.edges(get_viewport())
+		pad.scale = Vector2.ONE * by
+		pad.position = Vector2(size.x - edge.y - room.x * by, (size.y - room.y * by) / 2)
+		box.offset_left = edge.x
+		box.offset_right = -(room.x * by + edge.y + 8)
+	resized.connect(fit)
+	fit.call_deferred()
 
 
 # --- The machine ------------------------------------------------------------------------
@@ -76,20 +100,40 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key and key.pressed and get_parent().get_child(-1) == self and _asking:
 		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
-			_asking = false
-			_print(_line_so_far())
-			Sound.play("keys", 0.8)
-			_entered.emit(_typed)
+			_enter()
 		elif key.keycode == KEY_BACKSPACE:
-			_typed = _typed.left(-1)
-		elif key.unicode >= 32 and _typed.length() < 60:
-			_typed += char(key.unicode)
-			Sound.play("keys", 1.0, 0.15)
-		_blink = 0.0
-		_page.queue_redraw()
+			_erase()
+		elif key.unicode >= 32:
+			_type(char(key.unicode))
 	elif key and key.pressed and not key.echo:
 		_quick = true
 	super(event)
+
+
+func _enter() -> void:
+	if not _asking:
+		_quick = true
+		return
+	_asking = false
+	_print(_line_so_far())
+	Sound.play("keys", 0.8)
+	_entered.emit(_typed)
+
+
+func _erase() -> void:
+	_typed = _typed.left(-1)
+	_blink = 0.0
+	_page.queue_redraw()
+
+
+func _type(letter: String) -> void:
+	if not _asking:
+		_quick = true
+	elif _typed.length() < 60:
+		_typed += letter
+		Sound.play("keys", 1.0, 0.15)
+	_blink = 0.0
+	_page.queue_redraw()
 
 
 func _clear() -> void:
@@ -137,9 +181,9 @@ func _paint() -> void:
 	for line: Array in lines:
 		wide = maxi(wide, _width(line))
 	# Whole steps of the font's own 16 pixels where they fit.
-	var letters := 16
-	for size_of: int in [32, 24]:
-		if lines.size() * size_of <= _page.size.y - 60 and wide * size_of * 0.4 <= _page.size.x - 80:
+	var letters := 16 if not Touch.on else 12
+	for size_of: int in ([32, 24] if not Touch.on else [32, 24, 20, 16, 14]):
+		if lines.size() * size_of <= _page.size.y - (60 if not Touch.on else 20) and wide * size_of * 0.4 <= _page.size.x - (80 if not Touch.on else 30):
 			letters = size_of
 			break
 	var step := Vector2(letters * 0.4, letters)

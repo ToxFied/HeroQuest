@@ -24,6 +24,9 @@ static func make(p_icon: StringName, p_title: String, p_text: String, p_key: Str
 	s.text = p_text
 	s.key = p_key
 	s.custom_minimum_size = Vector2(BOX, BOX + 22)
+	if Touch.on:
+		s.key = ""
+		s.custom_minimum_size.y = BOX
 	return s
 
 
