@@ -392,16 +392,17 @@ func fingers() -> void:
 	s.world.rig.zoom = zoom
 
 	var near := Vector2i(-1, -1)
-	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		if b.is_free(hero.pos + step) and b.revealed(hero.pos + step):
-			near = hero.pos + step
+	for y in b.size.y:
+		for x in b.size.x:
+			var c := Vector2i(x, y)
+			if [c, c + Vector2i.LEFT].all(func(at: Vector2i) -> bool: return b.is_free(at) and b.revealed(at)):
+				near = c
+	await s.dungeon.teleport(hero, near + Vector2i.LEFT)
 	await s.dungeon.toggle_monster(near)
 	await idle(s)
-	hero = s.selected
+	b.units[near].hp = 50  # Killing it would end the fight and give the action back.
 	hero.acted = false
-	for c: Vector2i in b.units:
-		if not b.units[c].is_hero and b.units[c].awake and Board.steps(c, hero.pos) == 1:
-			near = c
+	s.select(hero)
 	await click_cell(s, near)
 	check(not hero.acted and s._aimed == near, "the first tap aims at a monster")
 	await click_cell(s, near)
