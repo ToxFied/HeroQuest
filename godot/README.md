@@ -16,7 +16,7 @@ A run is nine floors with a boss on every third: Gary, Brenda and then Zargon hi
 
 There are seven heroes (three to unlock) with two kits each, six places, ten encounters, relics, ten extra rules, 66 achievements, dice to unlock and a daily dungeon that is the same for everybody. Winning raises the Grudge, which makes the next run harder. The game saves at the start of each floor and at each camp.
 
-"Copy a challenge" on the end screen gives you a code. Paste it under "Seed or code" on another computer and that player gets the same dungeon, party and rules, with your result to beat.
+"Copy a challenge" on the end screen gives you a code. Paste it under "Seed or code" on another computer or phone and that player gets the same dungeon, party and rules, with your result to beat.
 
 The laptop on the title screen runs the original 2025 terminal game.
 
@@ -26,7 +26,9 @@ The laptop on the title screen runs the original 2025 terminal game.
 tools/package.sh
 ```
 
-Makes `export/HeroQuest-Windows.zip` (47 MB) and `export/HeroQuest-Mac.zip` (68 MB) in under a minute, each with a short read me and the licences. Most of that is Godot itself; the game is 14 MB. It needs Godot's export templates (Editor, Manage Export Templates). Neither build is signed with a paid certificate, so Windows and macOS warn the first time. The read me says what to click.
+Makes `export/HeroQuest-Windows.zip` (47 MB), `export/HeroQuest-Mac.zip` (68 MB) and `export/HeroQuest-Android.apk` (39 MB) in under a minute. The zips have a short read me and the licences. Most of that is Godot itself; the game is 14 MB. It needs Godot's export templates (Editor, Manage Export Templates). The builds aren't signed with a paid certificate, so Windows and macOS warn the first time. The read me says what to click.
+
+The Android app needs a 64-bit phone with Android 7 or later. Open the APK on the phone and allow your browser to install apps when it asks. Building it takes Java, the Android build tools and the signing key; `AGENTS.md` says where that is.
 
 Installed copies update themselves. The game looks for a new version when it starts and every half hour, downloads it (14 MB) while you play, and starts it the next time you open the game. The title screen offers a restart when one is ready. `src/updates.gd` does the work, and `scripts/release.sh` sends the updates.
 
@@ -46,11 +48,14 @@ Installed copies update themselves. The game looks for a new version when it sta
 
 Every key can be changed in the settings.
 
+On a phone you tap instead of click. A tap that could cost you something, such as an attack, a step in a fight or a potion, only shows what would happen, and a second tap does it. Drag to look around, pinch to zoom, and rest a finger on a square to read about it. The back button is Esc.
+
 ## Code
 
 - `src/sim` holds the rules and knows nothing about the screen. An action changes the state, then waits on `Presenter.play()` for the animation and `Presenter.ask()` for decisions. The base `Presenter` does nothing, so tests and the bot play whole runs instantly.
 - `src/sim/generator.gd` lays out floors, `places.gd` has the places, twists and doors, and `events.gd` has the encounters.
 - `src/view` builds the table, the 3D dungeon, figures and effects. `look.gd` has the light for each place.
+- `src/ui/touch.gd` turns fingers into clicks, drags and pinches. `Touch.on` is what every screen asks to know it is on a phone.
 - `src/ui` has the screens. `dungeon_screen.gd` turns clicks into actions and events into animation.
 - `src/sim/defs.gd` has every stat, item and upgrade, and `relics.gd` the relics. `src/sim/lore.gd` has every joke and name, including the game title and Zargon.
 - `src/sim/profile.gd` keeps unlocks, achievements and past runs. `src/settings.gd` keeps settings and keys.
@@ -64,7 +69,7 @@ Every key can be changed in the settings.
 tests/run.sh
 ```
 
-Runs the rules, the screens (headless, with real input events) and a few hundred bot games. Takes under a minute and prints win rates per difficulty and party size.
+Runs the rules, the screens (headless, with real input events, once with fingers) and a few hundred bot games. Takes a minute or two and prints win rates per difficulty and party size.
 
 `tests/updates.sh` plays out an update with two exported packs. The release script runs it on the finished Mac app.
 

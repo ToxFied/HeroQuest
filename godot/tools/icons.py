@@ -543,6 +543,14 @@ def main(out):
     app = Image.new('RGBA', (1024, 1024), (0, 0, 0, 255))
     app.alpha_composite(big.resize((936, 936), 0), (44, 60))
     app.resize((256, 256), Image.LANCZOS).save(f'{out}/../icon.png')
+    # Android cuts its own shape out of the middle of a bigger picture.
+    phone = f'{out}/../../tools/package/android'
+    os.makedirs(phone, exist_ok=True)
+    app.resize((192, 192), Image.LANCZOS).save(f'{phone}/icon.png')
+    front = Image.new('RGBA', (432, 432), (0, 0, 0, 255))
+    front.paste(app.resize((256, 256), Image.LANCZOS), (88, 88))
+    front.save(f'{phone}/front.png')
+    Image.new('RGBA', (432, 432), (0, 0, 0, 255)).save(f'{phone}/back.png')
     # What the window shows while the first start compiles shaders.
     splash = Image.new('RGB', (900, 420))
     splash.paste(big.resize((big.width * 4, big.height * 4), 0), ((900 - big.width * 4) // 2, 0), big.resize((big.width * 4, big.height * 4), 0))

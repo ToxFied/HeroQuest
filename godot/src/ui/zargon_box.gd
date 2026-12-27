@@ -93,6 +93,9 @@ func _draw() -> void:
 		return
 	var f := Ui.font()
 	var width := WIDTH - 44.0
+	if Touch.on:
+		# Narrower rather than off the edge of a small screen.
+		width = clampf(global_position.x / get_global_transform().get_scale().x + WIDTH - 50.0, 180.0, width)
 	var tall := f.get_multiline_string_size(_line, HORIZONTAL_ALIGNMENT_LEFT, width, 24).y
 	var used := minf(width, f.get_string_size(_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
 	var box := Rect2(WIDTH - used - 42, 22, used + 28, tall + 20)

@@ -12,6 +12,15 @@ const RULES: Array[Array] = [
 	[&"search", "Search a cleared room for loot, traps and secret walls."],
 	[&"relic", "Relics help the whole party until the run ends. The door you pick at camp decides your next reward."],
 ]
+const FINGERS: Array[Array] = [
+	["Tap", "Walk, open a door, pick a hero"],
+	["Tap twice", "Attack, aim, open a chest, and any move in a fight. The first tap shows what will happen"],
+	["Hold", "Look at something without touching it"],
+	["Drag, pinch", "Move and zoom the camera"],
+	["Tap a move", "Aim it. Tap it again to put it away, or to use one that needs no aiming"],
+	["Danger", "Show what monsters can reach"],
+	["Back", "The menu, or cancel"],
+]
 const KEYS: Array[Array] = [
 	[[&"ability_1", &"ability_2", &"ability_3"], "Special moves"],
 	[[&"shove"], "Shove"],
@@ -48,6 +57,11 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 26)
 	grid.add_theme_constant_override("v_separation", 14)
 	page.add_child(grid)
+	if Touch.on:
+		for f in FINGERS:
+			_row(grid, f[0], f[1])
+		_finish()
+		return
 	_row(grid, "Left click", "Walk, attack, open, pick a hero")
 	_row(grid, "Right click", "Cancel")
 	for k in KEYS:
@@ -57,6 +71,10 @@ func _ready() -> void:
 		_row(grid, " ".join(names), k[1])
 	_row(grid, "Arrows, wheel", "Move and zoom the camera")
 	_row(grid, "Esc", "Menu")
+	_finish()
+
+
+func _finish() -> void:
 	var done := Ui.button("Done", close, 40)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(Ui.flush(done))

@@ -7,6 +7,7 @@ signal wants(what: StringName)
 var stage := HomeStage.new()
 var _zargon := ZargonBox.new()
 var _update: Button
+var _grid: GridContainer
 var _date := Time.get_date_string_from_system()
 
 
@@ -36,9 +37,9 @@ func _ready() -> void:
 	var menu := Ui.column(2)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 	menu.grow_vertical = Control.GROW_DIRECTION_BOTH
-	menu.position += Vector2(80, 34)
+	menu.position += Vector2(80, 34) if not Touch.on else Vector2(56, -22)
 	ui.add_child(menu)
-	var logo := Ui.label(Lore.GAME_TITLE, 172, Ui.GOLD, true)
+	var logo := Ui.label(Lore.GAME_TITLE, 172 if not Touch.on else (140 if ui.get_viewport_rect().size.x > 1150 else 110), Ui.GOLD, true)
 	logo.add_theme_color_override("font_shadow_color", Color("6a1a1a"))
 	logo.add_theme_constant_override("shadow_offset_x", 4)
 	logo.add_theme_constant_override("shadow_offset_y", 8)
@@ -46,6 +47,14 @@ func _ready() -> void:
 	leaf.shader = load("res://src/shaders/logo.gdshader")
 	logo.material = leaf
 	menu.add_child(logo)
+	if Touch.on:
+		# Two short columns instead of a tall one.
+		var pair := GridContainer.new()
+		pair.columns = 2
+		pair.add_theme_constant_override("h_separation", 24)
+		pair.add_theme_constant_override("v_separation", 10)
+		menu.add_child(Ui.flush(pair))
+		_grid = pair
 	var saved := Run.load_saved() if Run.has_save() else null
 	var first: Button
 	if saved:
@@ -61,22 +70,24 @@ func _ready() -> void:
 	_add(menu, "How to play", &"help")
 	_update = _add(menu, "", &"update")
 	_update.add_theme_color_override("font_color", Ui.GOLD)
-	_add(menu, "Quit", &"quit")
+	if not Touch.on:
+		_add(menu, "Quit", &"quit")
 	Updates.changed.connect(_offer)
 	_offer()
-	first.grab_focus.call_deferred()
+	if not Touch.on:
+		first.grab_focus.call_deferred()
 
 	var makers := Ui.button("From the 2025 original by %s" % " and ".join(Lore.AUTHORS), func() -> void: wants.emit(&"credits"), 27)
 	makers.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	makers.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	makers.position += Vector2(80, -22)
+	makers.position += Vector2(80, -22) if not Touch.on else Vector2(42, -12)
 	ui.add_child(makers)
 
 	var version := Ui.label(Updates.version, 27)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	version.position += Vector2(-28, -22)
+	version.position += Vector2(-28, -22) if not Touch.on else Vector2(-42, -14)
 	ui.add_child(version)
 
 	_zargon.show_face = false
@@ -89,6 +100,14 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# The bubble hangs on the left of his face.
 	_zargon.position = stage.mouth() + Vector2(-ZargonBox.WIDTH - 92, -236)
+	if Touch.on:
+		_zargon.position.y = maxf(_zargon.position.y, -10)
+
+
+## The back button on a phone.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if Touch.on and event.is_pressed() and (event as InputEventKey).keycode == KEY_ESCAPE:
+		wants.emit(&"quit")
 
 
 func _offer() -> void:
@@ -98,5 +117,5 @@ func _offer() -> void:
 
 func _add(menu: Control, text: String, what: StringName) -> Button:
 	var b := Ui.menu_button(text, func() -> void: wants.emit(what), 40)
-	menu.add_child(b)
+	(_grid if _grid else menu).add_child(b)
 	return b

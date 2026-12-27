@@ -31,6 +31,16 @@ const HINTS: Dictionary[StringName, String] = {
 	&"end": "Press {end_turn} to end your turn. Then Zargon plays.",
 	&"search": "Press {search} to search this room for loot and traps.",
 }
+## The same tips for fingers.
+const FINGER_HINTS: Dictionary[StringName, String] = {
+	&"walk": "Tap a square to walk there, or a door to open it. Drag to look around, pinch to zoom.",
+	&"attack": "Tap a monster to see your chances. Tap it again to attack.",
+	&"shove": "Shove that monster: tap Shove, then the monster twice. The hole behind it does the rest.",
+	&"undo": "Changed your mind? Tap Take back.",
+	&"next": "Tap another hero on the left. Everyone gets a move and an action.",
+	&"end": "Tap End turn when you're done. Then Zargon plays.",
+	&"search": "Tap the magnifying glass to search this room for loot and traps.",
+}
 const HINT_TIME := 14.0
 
 var dungeon: Dungeon
@@ -47,6 +57,8 @@ var _idle := 0.0
 var _hint: StringName = &""
 var _hint_age := 0.0
 var _show_danger := false
+var _danger_on := false  ## The button on a phone, which stays down.
+var _aimed := Vector2i(-1, -1)  ## The square tapped once. A second tap does it.
 var _bark_rest := 0.0
 var _dragging := false
 var _question := false
@@ -74,6 +86,18 @@ func start(run: Run) -> void:
 	hud.bag_picked.connect(open_bag)
 	hud.command_entered.connect(run_command)
 	hud.undo_picked.connect(undo)
+	hud.menu_picked.connect(func() -> void: paused.emit())
+	hud.danger_picked.connect(func() -> void:
+		_danger_on = not _danger_on
+		hud.show_danger(_danger_on))
+	if Touch.on and Touch.me:
+		Touch.me.dragged.connect(func(by: Vector2) -> void:
+			if not _over:
+				world.rig.grab(by, get_viewport().get_visible_rect().size.y))
+		Touch.me.pinched.connect(func(factor: float) -> void: world.rig.zoom = clampf(world.rig.zoom / factor, 8.0, 24.0))
+		Touch.me.held.connect(func(at: Vector2) -> void:
+			if not dungeon.busy and not _question:
+				_aimed = _pick(at))
 	select(dungeon.heroes()[0], false)
 	world.rig.zoom = 14.0
 	world.rig.lowered = 0.045
@@ -117,6 +141,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if dungeon.busy:
 				_hurry = true
 				world.rig.hurry()
+			elif Touch.on:
+				_idle = 0
+				_tap(_pick(button.position))
 			else:
 				_idle = 0
 				click(_pick(button.position))
@@ -134,6 +161,31 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key and key.pressed and not key.echo:
 		_idle = 0
 		_key(key)
+
+
+## A finger can't hover, so anything worth a warning takes two taps: one to look, one to do it.
+func _tap(c: Vector2i) -> void:
+	hud.forget()
+	if c == _aimed or not _careful(c):
+		_aimed = Vector2i(-1, -1)
+		click(c)
+	else:
+		_aimed = c
+		Sound.play("click", 1.4)
+
+
+func _careful(c: Vector2i) -> bool:
+	if armed != &"":
+		return Defs.abilities[armed].target != Defs.Target.NONE and c in dungeon.ability_cells(selected, armed)
+	var b := dungeon.board
+	if _question or not b.inside(c) or not b.revealed(c):
+		return false
+	var u: Unit = b.units.get(c)
+	if u and (u.is_hero or u.awake):
+		return not u.is_hero
+	if dungeon.in_combat or dungeon.is_keg(c) or b.fires.has(c) or (b.traps.has(c) and b.traps[c].known):
+		return true
+	return dungeon.interactable(c) and b.tile(c) != Board.Tile.DOOR
 
 
 func _pick(mouse: Vector2) -> Vector2i:
@@ -202,11 +254,17 @@ func _process(delta: float) -> void:
 		if d != Vector2.ZERO:
 			world.rig.pan(d * delta * world.rig.zoom * 0.8)
 	_bark_rest -= delta
-	_show_danger = Input.is_action_pressed(&"danger") and not hud.console_open()
+	_show_danger = (_danger_on or Input.is_action_pressed(&"danger")) and not hud.console_open()
 	hud.selected = selected
 	hud.armed = armed
 	hud.refresh()
-	_hover = _pick(get_viewport().get_mouse_position())
+	if Touch.on:
+		world.rig.covered = hud.covered()
+		if dungeon.busy:
+			_aimed = Vector2i(-1, -1)
+		_hover = _aimed
+	else:
+		_hover = _pick(get_viewport().get_mouse_position())
 	_mark()
 	_describe()
 	if not dungeon.busy and dungeon.in_combat:
@@ -229,7 +287,7 @@ func _tip(delta: float) -> void:
 	if now != _hint:
 		_hint = now
 		_hint_age = 0.0
-	hud.hint("" if now == &"" else _words(HINTS[now]))
+	hud.hint("" if now == &"" else _words(FINGER_HINTS.get(now, HINTS[now]) if Touch.on else HINTS[now]))
 	if now != &"":
 		_hint_age += delta
 		if _hint_age > HINT_TIME:
@@ -282,6 +340,7 @@ func select(h: Unit, noise: bool = true) -> void:
 	var changed := h != selected
 	selected = h
 	armed = &""
+	_aimed = Vector2i(-1, -1)
 	for hero in dungeon.run.heroes:
 		var v := world.view_of(hero)
 		if v:
@@ -326,6 +385,7 @@ func arm(id: StringName) -> void:
 		_deny(why)
 		return
 	Sound.play("click", 1.2)
+	_aimed = Vector2i(-1, -1)
 	armed = id
 
 
@@ -613,7 +673,7 @@ func _mark() -> void:
 func _describe() -> void:
 	var c := _hover
 	overhead.hovered = null
-	if not dungeon.board.inside(c) or not dungeon.board.revealed(c) or hud.asking():
+	if not dungeon.board.inside(c) or not dungeon.board.revealed(c) or hud.asking() or hud.telling():
 		hud.hide_info()
 		return
 	var u: Unit = dungeon.board.units.get(c)

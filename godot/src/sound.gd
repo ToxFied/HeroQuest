@@ -59,6 +59,8 @@ func _set_level(bus: String, value: float) -> void:
 
 
 func play(id: String, pitch: float = 1.0, wobble: float = 0.05, bus: StringName = &"Effects") -> void:
+	if id == "hover" and Touch.on:
+		return
 	# The same effect twice in one frame just gets louder, so skip it.
 	var now := Time.get_ticks_msec()
 	if now - _last.get(id, -1000) < 25:

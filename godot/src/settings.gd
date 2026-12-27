@@ -48,8 +48,8 @@ var mute_unfocused := true
 
 var window := 0  ## 0 windowed, 1 borderless, 2 fullscreen.
 var vsync := true
-var frame_cap := 0  ## Index into FRAME_CAPS.
-var quality := 2  ## 0 low, 1 medium, 2 high.
+var frame_cap := 2 if Touch.on else 0  ## Index into FRAME_CAPS.
+var quality := 1 if Touch.on else 2  ## 0 low, 1 medium, 2 high.
 var brightness := 1.0
 var blur := true  ## Depth of field.
 
@@ -86,19 +86,34 @@ func _ready() -> void:
 		bind(id, int(file.get_value("keys", id, ACTIONS[id][1])) as Key)
 	_clamp()
 	apply()
-	get_window().size_changed.connect(_scale_view)
+	get_window().size_changed.connect(func() -> void:
+		_scale_view()
+		_scale_words())
 
 
-## The art has 32 pixels to a square, so past about 1440p more of them only cost time.
+## The art has 32 pixels to a square, so past about 1440p more of them only cost time. On a phone's
+## small screen that point comes sooner, and the battery notices.
 func _scale_view() -> void:
 	var pixels := Vector2(get_window().size)
-	var most := minf(1.0, sqrt(2560.0 * 1440.0 / maxf(pixels.x * pixels.y, 1.0)))
+	var enough := 1600.0 * 900.0 if Touch.on else 2560.0 * 1440.0
+	var most := minf(1.0, sqrt(enough / maxf(pixels.x * pixels.y, 1.0)))
 	get_viewport().scaling_3d_scale = most * (0.75 if quality == 0 else 1.0)
 
 
+func _scale_words() -> void:
+	var by := Touch.grow(Vector2(get_window().size), TEXT_SIZES[text_size])
+	if not is_equal_approx(get_window().content_scale_factor, by):
+		get_window().content_scale_factor = by
+
+
 ## Watches the first second or so of a new install and turns things down when it can't keep up.
-func tune() -> void:
+func tune(playing: bool = false) -> void:
 	if not fresh or DisplayServer.get_name() == "headless":
+		return
+	if Touch.on:
+		if playing:
+			fresh = false
+			_tune_phone()
 		return
 	fresh = false
 	var view := get_viewport().get_viewport_rid()
@@ -111,6 +126,23 @@ func tune() -> void:
 	times.sort()
 	var spent := times[times.size() / 2]
 	quality = 2 if spent < 11.0 else (1 if spent < 24.0 else 0)
+	save()
+
+
+## Phones don't always say how long a frame took to draw, so this counts the frames that came late.
+func _tune_phone() -> void:
+	var times: Array[int] = []
+	var last := 0
+	# The first two seconds go to loading things.
+	for i in 240:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		if i >= 120:
+			times.append(now - last)
+		last = now
+	times.sort()
+	if times[times.size() / 2] > 21000 and quality > 0:
+		quality -= 1
 	save()
 
 
@@ -169,14 +201,14 @@ func apply() -> void:
 	if DisplayServer.get_name() != "headless":
 		var modes: Array[DisplayServer.WindowMode] = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 		var now := DisplayServer.window_get_mode()
-		if now != modes[window] and not (window == 0 and now == DisplayServer.WINDOW_MODE_MAXIMIZED):
+		if not Touch.on and now != modes[window] and not (window == 0 and now == DisplayServer.WINDOW_MODE_MAXIMIZED):
 			DisplayServer.window_set_mode(modes[window])
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = FRAME_CAPS[frame_cap]
 		var view := get_viewport()
 		view.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][quality]
 		_scale_view()
-	get_window().content_scale_factor = TEXT_SIZES[text_size]
+	_scale_words()
 	changed.emit()
 
 

@@ -13,6 +13,7 @@ var _columns := Ui.row(12)
 var _bag := HFlowContainer.new()
 var _detail := Ui.wrapped("", 620, 27)
 var _joke := Ui.wrapped("", 620, 22, Ui.VIOLET)
+var _told := ""  ## What a finger tapped last. The second tap does it.
 
 
 func open(p_run: Run, p_locked: bool = false, p_shop: bool = false) -> void:
@@ -54,6 +55,12 @@ func open(p_run: Run, p_locked: bool = false, p_shop: bool = false) -> void:
 	_fill()
 
 
+func _sure(what: String) -> bool:
+	var again := not Touch.on or _told == what
+	_told = "" if again else what
+	return again
+
+
 func _done() -> Button:
 	var done := Ui.button("Done", close, 40)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -79,13 +86,16 @@ func _tell(text: String, joke: String = "") -> void:
 	_joke.visible = not joke.is_empty()
 
 
-func _item(id: StringName, action: Callable) -> Slot:
+func _item(id: StringName, at: int, action: Callable) -> Slot:
 	var s := Slot.make(id, Defs.gear[id].title, Defs.gear[id].summary())
 	s.custom_minimum_size = Vector2(Slot.BOX, Slot.BOX)
 	s.mouse_entered.connect(func() -> void: _show(id))
 	s.pressed.connect(func() -> void:
 		if locked:
 			Sound.play("deny")
+			return
+		if not _sure("bag%d" % at):
+			Sound.play("click")
 			return
 		Sound.play("loot")
 		action.call()
@@ -102,7 +112,7 @@ func _fill() -> void:
 	for h in run.heroes:
 		_columns.add_child(_column(h))
 	for i in run.stash.size():
-		_bag.add_child(_item(run.stash[i], func() -> void:
+		_bag.add_child(_item(run.stash[i], i, func() -> void:
 			if _selling:
 				Sound.play("coins")
 				run.sell(i)
@@ -120,6 +130,8 @@ func _fill() -> void:
 	_purse.text = str(run.gold)
 	if run.stash.is_empty():
 		_tell("The bag is empty")
+	elif Touch.on:
+		_tell("Tap something to read about it. Tap it again to %s it." % ("sell" if _selling else "wear"))
 
 
 ## Everything about one hero. Click anywhere on it to dress them.
@@ -142,13 +154,16 @@ func _column(h: Unit) -> Control:
 			_fill.call_deferred())
 	var col := Ui.column(8)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.custom_minimum_size = Vector2(GearRow.SIZE.x, 500)
+	col.custom_minimum_size = Vector2(GearRow.SIZE.x, 500 if not Touch.on else 330)
 	frame.add_child(col)
 	var figure := Figure.make(h.look(), 4.0)
 	figure.custom_minimum_size.y = 172
 	figure.fallen = not h.alive
 	figure.dimmed = not chosen
-	col.add_child(figure)
+	if Touch.on:
+		figure.free()
+	else:
+		col.add_child(figure)
 	col.add_child(Ui.centre_text(Ui.label(h.title if h.alive else h.title + " (fallen)", 40, colour if h.alive else Ui.DIM)))
 	var stats := Ui.row(16)
 	stats.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -166,6 +181,9 @@ func _column(h: Unit) -> Control:
 			line.pressed.connect(func() -> void:
 				if locked:
 					Sound.play("deny")
+					return
+				if not _sure("%s%d" % [slot, h.id]):
+					Sound.play("click")
 					return
 				Sound.play("loot")
 				run.unequip(h, slot)

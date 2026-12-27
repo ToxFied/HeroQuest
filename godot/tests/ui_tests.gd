@@ -1,6 +1,7 @@
 extends Node
 ## Drives the real screens with mouse and keyboard events. Runs headless.
-## Pick a part with --part=resume, win, typed, menus, moves or extras.
+## Pick a part with --part=resume, win, typed, menus, moves, extras or fingers. The last one is the
+## game on a phone, and needs --touch too.
 
 var main: Node
 var failures := 0
@@ -14,7 +15,7 @@ func _ready() -> void:
 		if a.begins_with("--part="):
 			part = a.trim_prefix("--part=")
 	Engine.time_scale = 10.0
-	get_window().size = Vector2i(1600, 900)
+	get_window().size = Vector2i(1600, 900 if not Touch.on else 720)
 	_deadline = Time.get_ticks_msec() + 45000
 	main = load("res://main.tscn").instantiate()
 	add_child(main)
@@ -26,6 +27,7 @@ func _ready() -> void:
 		"menus": await menus()
 		"moves": await moves()
 		"extras": await extras()
+		"fingers": await fingers()
 	print("ui %s: %d checks, %d failures" % [part, checks, failures])
 	get_tree().quit(1 if failures > 0 else 0)
 
@@ -312,6 +314,131 @@ func typed_commands() -> void:
 	check(not s.dungeon.board.units.has(spot), "M> removes it again")
 
 
+## A phone: taps, drags and pinches instead of a mouse and keys.
+func fingers() -> void:
+	var view := get_viewport().get_visible_rect()
+	check(find(Button).all(func(b: Button) -> bool: return b.text != "Quit"), "phones have no Quit")
+	await press("How to play")
+	var list := scroller()
+	check(list != null, "a long page scrolls")
+	await swipe(view.get_center(), view.get_center() + Vector2.UP * 200)
+	check(list._at < -100, "a finger scrolls it")
+	await back()
+	check(find(Overlay).is_empty(), "the back button closes a panel")
+	await press("Collection")
+	await press("Monsters")
+	var tab := find(Button).filter(func(b: Button) -> bool: return b.text == "Relics")[0] as Button
+	var at := tab.get_global_rect().get_center()
+	await swipe(at, at + Vector2(0, 200))
+	check(Collection._tab == 1, "a drag that starts on a button doesn't press it")
+	await back()
+	await press("Settings")
+	var volume: float = Settings.master
+	var slider := find(HSlider)[-1] as HSlider
+	var rail := slider.get_global_rect()
+	await swipe(rail.get_center(), rail.position + Vector2(rail.size.x * 0.1, rail.size.y / 2))
+	check(slider.value < 0.3 and Settings.master != volume, "a finger moves a slider")
+	Settings.reset("sound")
+	await back()
+
+	await press("The original")
+	var old: OldGame = find(OldGame)[0]
+	for name_of: String in ["1", "Enter", "1", "Enter", "A", "L", "X", "Del", "L"]:
+		while not old._asking:
+			await get_tree().process_frame
+		await press(name_of)
+	check(old._typed == "ALL", "the 2025 game has a keyboard")
+	await back()
+
+	await press("New game")
+	await settled()
+	var party: PartyScreen = main._screen
+	var before := party._party.duplicate()
+	var spot := (party._spots[&"elf"] as Control).get_global_rect().get_center()
+	await click(spot)
+	check(party._party == before and party._shown == &"elf", "the first tap reads about a hero")
+	await click(spot)
+	check(party._party != before, "the second one picks them")
+	await click(spot)
+	await press("Rules")
+	await press("Medium")
+	await press("Enter")
+	await settled()
+	await click((find(PickCard)[0] as PickCard).get_global_rect().get_center())
+	while not is_instance_valid(main._screen) or main._screen is CampScreen:
+		await get_tree().process_frame
+	await settled()
+
+	var s: DungeonScreen = main._screen
+	await idle(s)
+	var b := s.dungeon.board
+	var hero := s.selected
+	s.world.rig.jump(World.spot(hero.pos))
+	await get_tree().process_frame
+	var middle := view.get_center() + Vector2(120, -60)
+	var focus := s.world.rig.focus
+	await swipe(middle, middle + Vector2(-150, 0))
+	check(s.world.rig.focus.x > focus.x + 0.5 and hero.pos == s.selected.pos, "a drag looks around")
+	var zoom := s.world.rig.zoom
+	touch(middle, true)
+	touch(middle + Vector2(100, 0), true, 1)
+	await get_tree().process_frame
+	slide(middle + Vector2(200, 0), 1)
+	await get_tree().process_frame
+	touch(middle, false)
+	touch(middle + Vector2(200, 0), false, 1)
+	await get_tree().process_frame
+	check(s.world.rig.zoom < zoom - 2, "spreading two fingers zooms in")
+	s.world.rig.zoom = zoom
+
+	var near := Vector2i(-1, -1)
+	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if b.is_free(hero.pos + step) and b.revealed(hero.pos + step):
+			near = hero.pos + step
+	await s.dungeon.toggle_monster(near)
+	await idle(s)
+	hero = s.selected
+	hero.acted = false
+	for c: Vector2i in b.units:
+		if not b.units[c].is_hero and b.units[c].awake and Board.steps(c, hero.pos) == 1:
+			near = c
+	await click_cell(s, near)
+	check(not hero.acted and s._aimed == near, "the first tap aims at a monster")
+	await click_cell(s, near)
+	await idle(s)
+	check(hero.acted, "the second one attacks")
+
+	main.run.potions.assign([&"healing"])
+	hero.hp = 1
+	for i in 3:
+		await get_tree().process_frame
+	var potion := (s.hud._slots.values().filter(func(slot: Slot) -> bool: return slot.is_visible_in_tree())[-1] as Slot).get_global_rect().get_center()
+	await click(potion)
+	check(main.run.potions.size() == 1, "the first tap reads a potion's label")
+	await click(potion)
+	await idle(s)
+	check(main.run.potions.is_empty() and hero.hp > 1, "the second one drinks it")
+
+	await back()
+	check(find(PauseMenu).size() == 1, "the back button opens the menu")
+	await back()
+	check(find(PauseMenu).is_empty(), "and closes it")
+	await press("Menu")
+	await press("Type a command")
+	check(find(KeyPad).size() == 1, "commands have a keyboard")
+	var free := Vector2i(-1, -1)
+	for y in b.size.y:
+		for x in b.size.x:
+			if b.is_free(Vector2i(x, y)) and b.revealed(Vector2i(x, y)) and Board.steps(Vector2i(x, y), s.selected.pos) > 1:
+				free = Vector2i(x, y)
+	for letter in "M>" + Board.label(free):
+		await press(letter)
+	await press("Enter")
+	await get_tree().process_frame
+	await idle(s)
+	check(b.units.has(free), "a typed command works")
+
+
 # --- Hands ---------------------------------------------------------------------------------
 
 func check(good: bool, what: String) -> void:
@@ -377,6 +504,13 @@ func type(s: DungeonScreen, line: String) -> void:
 
 
 func click(at: Vector2) -> void:
+	if Touch.on:
+		touch(at, true)
+		await get_tree().process_frame
+		touch(at, false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		return
 	var move := InputEventMouseMotion.new()
 	move.position = at
 	get_viewport().push_input(move, true)
@@ -388,6 +522,44 @@ func click(at: Vector2) -> void:
 		e.position = at
 		get_viewport().push_input(e, true)
 	await get_tree().process_frame
+
+
+func touch(at: Vector2, down: bool, finger: int = 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = finger
+	e.position = at
+	e.pressed = down
+	get_viewport().push_input(e, true)
+
+
+func slide(to: Vector2, finger: int = 0) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = finger
+	e.position = to
+	get_viewport().push_input(e, true)
+
+
+func swipe(from: Vector2, to: Vector2) -> void:
+	touch(from, true)
+	for i in 10:
+		await get_tree().process_frame
+		slide(from.lerp(to, (i + 1) / 10.0))
+	touch(to, false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func back() -> void:
+	Touch.me.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	for i in 3:
+		await get_tree().process_frame
+
+
+func scroller() -> Fit:
+	for f: Fit in find(Fit):
+		if f.scrolls():
+			return f
+	return null
 
 
 func click_cell(s: DungeonScreen, c: Vector2i) -> void:

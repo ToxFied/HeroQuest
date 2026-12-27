@@ -7,6 +7,8 @@ const TABS: Array[String] = ["Heroes", "Monsters", "Relics", "Gear", "Achievemen
 static var _tab := 0
 
 var _list := Control.new()
+var _window := Fit.new()
+var _icon_size := Vector2(400, 270)
 var _icon := Control.new()
 var _title := Ui.wrapped("", 400, 40)
 var _stats := Ui.row(18)
@@ -20,7 +22,8 @@ var _dice: Array[Control] = []
 
 func _ready() -> void:
 	body.add_theme_constant_override("separation", 10)
-	body.add_child(Ui.label("Collection", 86, Ui.WHITE, true))
+	if not Touch.on:
+		body.add_child(Ui.label("Collection", 86, Ui.WHITE, true))
 	var tabs := Choice.make(TABS, _tab, 40)
 	tabs.picked.connect(func(i: int) -> void:
 		_tab = i
@@ -34,15 +37,28 @@ func _ready() -> void:
 	line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(line)
 	_list.custom_minimum_size = Vector2(1010, 612)
-	line.add_child(_list)
+	if Touch.on:
+		# The list moves and the details stay put.
+		_window.edge = 0
+		_window.pinned = true
+		_window.clip_contents = true
+		_window.custom_minimum_size = Vector2(1026, 470)
+		_window.add_child(_list)
+		line.add_child(_window)
+		_icon_size = Vector2(400, 160)
+	else:
+		line.add_child(_list)
 	var side := Ui.column(10)
 	side.custom_minimum_size.x = 400
-	_icon.custom_minimum_size = Vector2(400, 270)
+	_icon.custom_minimum_size = _icon_size
 	_icon.clip_contents = true
 	_icon.draw.connect(func() -> void:
 		if _tab < 4:
 			_icon.draw_rect(Rect2(Vector2.ZERO, _icon.size), Ui.TILE)
 		if _shown.is_valid():
+			if Touch.on:
+				# Everything is drawn for a taller window, so shrink it into this one.
+				_icon.draw_set_transform(Vector2(81, 0), 0, Vector2.ONE * (160.0 / 270.0))
 			_shown.call())
 	side.add_child(_icon)
 	side.add_child(_title)
@@ -72,6 +88,7 @@ func _show(title: String, text: String, joke: String, draw_it: Callable, stats: 
 func _fill() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	_window.rewind()
 	_show("", "", "", Callable())
 	_told = false
 	_count.text = _tally()
@@ -209,7 +226,7 @@ func _feat(grid: Control, f: Feats.Feat) -> void:
 			c.draw_rect(Rect2(16, 68, 48.0 * at / goal, 4), Ui.GOLD),
 		func() -> void:
 			_show("Secret" if hidden else f.title, "" if hidden else f.text, "" if done or goal <= 1 or hidden else "%d/%d" % [at, goal], func() -> void:
-				_icon.draw_rect(Rect2(Vector2.ZERO, _icon.size), Ui.TILE)
+				_icon.draw_rect(Rect2(0, 0, 400, 270), Ui.TILE)
 				_icon.draw_texture_rect(Ui.icon(icon) if done else Ui.silhouette(Ui.icon(icon)), Rect2(104, 39, 192, 192), false)))
 
 

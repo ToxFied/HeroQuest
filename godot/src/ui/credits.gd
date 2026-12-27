@@ -79,7 +79,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var fast := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_DOWN) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var fast := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_DOWN) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (Touch.me != null and Touch.me.down)
 	_move(PACE * delta * (6.0 if fast else 1.0))
 
 

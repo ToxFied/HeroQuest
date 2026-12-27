@@ -22,6 +22,9 @@ func _ready() -> void:
 	_camera.fov = 30
 	_camera.position = Vector3(0, 3.6, WIDE / 2.0 / tan(deg_to_rad(15.0)))
 	_camera.look_at(Vector3(0, -0.35, 0))
+	if Touch.on:
+		# Lifts everybody, because the words underneath take up more of a phone.
+		_camera.v_offset = -0.75
 	_light()
 	_room()
 	for i in Defs.HERO_ORDER.size():
