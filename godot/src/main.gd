@@ -92,7 +92,11 @@ func _title_choice(what: StringName) -> void:
 			var roll := Credits.new()
 			roll.finished.connect(func() -> void: _toast.push(Profile.tally(&"credits")))
 			_overlays.add_child(roll)
-		&"update": Updates.install()
+		&"update":
+			if Updates.page == "":
+				Updates.install()
+			else:
+				OS.shell_open(download(Updates.page, OS.get_name()))
 		&"quit": get_tree().quit()
 
 
@@ -216,3 +220,11 @@ func _pause_choice(what: StringName) -> void:
 			(_screen as DungeonScreen).hud.open_console()
 		&"title": title()
 		&"give_up": _end("Walked out")
+
+
+## The right file from a GitHub release page, or the page itself when there is none.
+static func download(page: String, system: String) -> String:
+	var files := {"Windows": "HeroQuest-Windows.zip", "macOS": "HeroQuest-Mac.zip", "Android": "HeroQuest-Android.apk"}
+	if "/releases/tag/" not in page or system not in files:
+		return page
+	return page.replace("/releases/tag/", "/releases/download/").path_join(files[system])

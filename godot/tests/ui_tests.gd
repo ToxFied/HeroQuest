@@ -130,6 +130,16 @@ func win_and_keep_going() -> void:
 
 ## Every panel opens, every tab fills, every setting survives a restart.
 func menus() -> void:
+	var page := "https://github.com/ToxFied/HeroQuest/releases/tag/v9.0.0"
+	Updates.waiting = "9.0.0"
+	Updates.page = page
+	Updates.changed.emit()
+	check(find(Button).any(func(b: Button) -> bool: return b.text == "Get version 9.0.0" and b.is_visible_in_tree()), "a version that needs a full download is offered")
+	check(main.download(page, "Android") == "https://github.com/ToxFied/HeroQuest/releases/download/v9.0.0/HeroQuest-Android.apk", "it downloads the right file")
+	check(main.download(page, "Linux") == page, "or opens the page when there is no file")
+	Updates.waiting = ""
+	Updates.page = ""
+	Updates.changed.emit()
 	await press("Settings")
 	for tab in SettingsPanel.TABS:
 		await press(tab)
