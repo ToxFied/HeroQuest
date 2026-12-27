@@ -15,7 +15,7 @@ The Godot remake is in `godot/`. The C files at the root are the 2025 original a
 ## Updates
 
 - Installed copies read `latest.json` from an unlisted Cloudflare address, set in `godot/src/updates.gd`. Never change that address: installed copies only know the old one.
-- An update pack replaces every script and asset, but not `project.godot`, Godot itself or `updates.gd`. When `project.godot` or Godot changes, the game sends players to the GitHub release for a full download instead. So keep `project.godot` changes rare.
+- An update pack replaces every script and asset, but not `project.godot`, Godot itself or `updates.gd`. When `project.godot` or Godot changes, the game downloads the whole app from the GitHub release instead, and the player installs it by hand. `main.gd` has the file names, so keep them the same as in `package.sh`. So keep `project.godot` changes rare.
 - The Android app updates the same way. Its icon, permissions, `override.cfg` and everything else in `export_presets.cfg` only change when somebody installs a new APK.
 - Cloudflare takes files up to 25 MB. The pack is 14 MB.
 
