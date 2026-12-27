@@ -70,10 +70,13 @@ gh release view "v$version" -R ToxFied/HeroQuest >/dev/null 2>&1 ||
 	gh release create "v$version" -R ToxFied/HeroQuest --target "$commit" --title "HeroQuest $version" --generate-notes
 gh release upload "v$version" -R ToxFied/HeroQuest --clobber godot/export/HeroQuest-Windows.zip godot/export/HeroQuest-Mac.zip "$apk"
 npx -y wrangler@latest deploy --name "$site" --assets site --compatibility-date 2026-12-01 >"$work/deploy.log" 2>&1 || { cat "$work/deploy.log"; exit 1; }
-for try in 1 2 3 4 5 6; do
-	curl -fsS "${home}latest.json" | cmp -s - "$out/latest.json" && break
-	[ "$try" = 6 ] && { echo "Cloudflare still has the old version."; exit 1; }
-	sleep 10
+# Cloudflare can take a minute to hand out new files everywhere.
+for file in "$out"/*; do
+	name=$(basename "$file")
+	for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+		curl -fsS "$home$name" 2>/dev/null | cmp -s - "$file" && break
+		[ "$try" = 12 ] && { echo "Cloudflare still doesn't have the new $name."; exit 1; }
+		sleep 10
+	done
 done
-for pack in "$out"/*.pck; do curl -fsS "$home$(basename "$pack")" | cmp - "$pack"; done
 echo "$version is out."
