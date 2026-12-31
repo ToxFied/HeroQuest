@@ -4,7 +4,7 @@ The Godot remake is in `godot/`. The C files at the root are the 2025 original a
 
 ## Check
 
-`make test && godot/tests/run.sh`. Read the exit code: one failed bot game fails the run.
+`make test && godot/tests/run.sh`. Read the exit code: one failed bot game fails the run. Every pull request runs it on GitHub's Linux machines (`.github/workflows/check.yml`), which are free because this repository is public. The workflow names the Godot version, so raise it there too.
 
 ## Ship
 
