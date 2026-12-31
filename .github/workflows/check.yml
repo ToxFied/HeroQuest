@@ -1,0 +1,26 @@
+name: Check
+
+# The gate for merging. This repository is public, so GitHub's own Linux machines are free and unlimited,
+# and it can't call the shared workflow in the private agent-config.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsSL --retry 3 -o /tmp/godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo install /tmp/godot/Godot_v* /usr/local/bin/godot
+          godot --headless --path godot --import >/dev/null 2>&1 || true
+      - run: make test && godot/tests/run.sh
